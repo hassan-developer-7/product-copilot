@@ -1,0 +1,16 @@
+.env*
+!.env.example
+node_modules/
+dist/
+.next/
+.turbo/
+.cache/
+.pnpm-store/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+*.log
+*.pem
+*.key
+.DS_Store
+apps/api/generated/
