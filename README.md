@@ -66,3 +66,9 @@ API commands load the root .env automatically. Supply two distinct emails and
 random passwords (12–256 characters) in the ignored seed fields and run
 `pnpm db:seed`. Reruns preserve passwords and reject role conflicts. Tests
 use generated fixtures and retain rows in the isolated local copilot_test database.
+
+## Authentication
+Set APP_ORIGIN to the exact browser origin. Only loopback HTTP accepts
+COOKIE_SECURE=false. Production HTTPS requires secure cookies. The API counts
+five failed logins per minute by socket IP and ignores forwarded IPs.
+Local Next.js proxy clients share that IP and limit. Counters reset on restart.
