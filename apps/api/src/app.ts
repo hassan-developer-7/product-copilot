@@ -1,3 +1,5 @@
+import { ApprovalsModule } from './approvals';
+import { ProposalModule } from './proposals';
 import { ProductsModule } from './products';
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Response } from 'express';
@@ -17,7 +19,13 @@ class HealthController {
 }
 
 @Module({
-  imports: [ProductsModule, AuthModule, AuditModule],
+  imports: [
+    ProposalModule,
+    ApprovalsModule,
+    ProductsModule,
+    AuthModule,
+    AuditModule,
+  ],
   controllers: [HealthController],
 })
 class AppModule {}
