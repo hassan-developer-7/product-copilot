@@ -1,0 +1,32 @@
+{
+  "private": true,
+  "name": "api",
+  "scripts": {
+    "lint": "eslint src test prisma.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.check.json",
+    "build": "tsc",
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
+    "test": "jest --runInBand"
+  },
+  "dependencies": {
+    "@copilot/shared": "workspace:*",
+    "@nestjs/common": "11.2.15",
+    "@nestjs/core": "11.2.15",
+    "@nestjs/platform-express": "11.2.15",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "@prisma/client": "7.10.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "prisma": "7.10.1",
+    "jest": "30.5.2",
+    "ts-jest": "29.4.15",
+    "@types/jest": "30.0.0",
+    "supertest": "7.3.2",
+    "@types/supertest": "7.2.1",
+    "tsx": "4.23.16"
+  }
+}

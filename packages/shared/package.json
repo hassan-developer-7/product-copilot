@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "name": "@copilot/shared",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}
