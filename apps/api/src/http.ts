@@ -44,6 +44,19 @@ const errors: Record<number, [string, string]> = {
   503: ['PROVIDER_UNAVAILABLE', 'Assistant unavailable'],
   504: ['TIMEOUT', 'Request timed out'],
 };
+function failedAction({ path, method }: Request) {
+  if (path === '/api/auth/login') return 'LOGIN';
+  if (path === '/api/auth/logout') return 'LOGOUT';
+  if (path === '/api/ai/chat') return 'AI_REQUEST';
+  if (method === 'POST' && path === '/api/products') return 'CREATE_PRODUCT';
+  if (method === 'PATCH' && path.startsWith('/api/products/'))
+    return 'UPDATE_PRODUCT';
+  if (path.startsWith('/api/approvals/')) {
+    if (path.endsWith('/approve')) return 'APPROVE';
+    if (path.endsWith('/reject')) return 'REJECT';
+  }
+  return 'ACCESS';
+}
 @Catch()
 export class SafeErrors implements ExceptionFilter {
   constructor(private audit: Audit) {}
@@ -61,10 +74,11 @@ export class SafeErrors implements ExceptionFilter {
     const [fallback, message] = errors[status];
     const code = error instanceof Fault ? error.code : fallback;
     const correlationId = req.correlationId ?? randomUUID();
+    const action = failedAction(req);
     try {
       await this.audit.record({
         actorId: req.actor?.id,
-        action: req.path === '/api/auth/login' ? 'LOGIN' : 'ACCESS',
+        action,
         outcome: status >= 500 ? 'FAILED' : 'DENIED',
         source: 'SYSTEM',
         reasonCode: code,

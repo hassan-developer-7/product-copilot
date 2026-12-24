@@ -1,3 +1,4 @@
+import { ApprovalExecutionService } from '../src/approvals';
 import { fixture } from './fixture';
 import { randomUUID } from 'node:crypto';
 import { ApprovalProposalService } from '../src/proposals';
@@ -176,3 +177,43 @@ test.each(['audit', 'mutation'])(
     ).toBe(1);
   },
 );
+test('approval rechecks current role even with a formerly trusted actor', async () => {
+  const former = await f.account();
+  const { id } = await propose(data(), former);
+  await f.db.user.update({
+    where: { id: former.actor.id },
+    data: { role: 'VIEWER' },
+  });
+  await expect(
+    f.app
+      .get(ApprovalExecutionService)
+      .resolve(former.actor, id, 'approve', {}),
+  ).rejects.toThrow('FORBIDDEN');
+  expect((await state(id)).status).toBe('PENDING');
+});
+test('a queued approval cannot execute after expiring behind a row lock', async () => {
+  const { id, sku } = await propose();
+  let pending!: Promise<number>;
+  await f.db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Approval" WHERE id=${id}::uuid FOR UPDATE`;
+    pending = act(id).then((r) => r.status);
+    // Wait for this transaction to actually block a second database connection.
+    for (let i = 0; i < 100; i++) {
+      const [row] = await tx.$queryRaw<
+        { waiting: boolean }[]
+      >`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS waiting`;
+      if (row.waiting) {
+        await tx.approval.update({
+          where: { id },
+          data: { expiresAt: new Date(0) },
+        });
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw Error('Expected approval contention');
+  });
+  expect(await pending).toBe(410);
+  expect((await state(id)).status).toBe('EXPIRED');
+  expect(await f.db.product.count({ where: { sku } })).toBe(0);
+});

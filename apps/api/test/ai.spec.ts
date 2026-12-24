@@ -233,3 +233,31 @@ test('deadline during proposal persistence rolls back', async () => {
     await f.db.approval.count({ where: { requestedById: actor.id } }),
   ).toBe(0);
 });
+test('oversized tool result rolls back proposal and success audit', async () => {
+  const { actor } = await f.account();
+  const row = await f.app
+    .get(ProductService)
+    .manual(actor, { ...args, sku: sku(), description: '\u0001'.repeat(2000) });
+  fake.script.push(
+    call('proposeUpdateProduct', {
+      sku: row.sku,
+      changes: { description: '\u0002'.repeat(2000) },
+    }),
+  );
+  await expect(ai.chat(actor, { message: 'update' })).rejects.toMatchObject({
+    code: 'RESULT_BUDGET',
+  });
+  expect(
+    await f.db.approval.count({ where: { requestedById: actor.id } }),
+  ).toBe(0);
+  expect(
+    await f.db.auditLog.count({
+      where: { actorId: actor.id, action: 'PROPOSE' },
+    }),
+  ).toBe(0);
+  expect(
+    await f.db.auditLog.count({
+      where: { actorId: actor.id, action: 'AI_TOOL', outcome: 'DENIED' },
+    }),
+  ).toBe(1);
+});

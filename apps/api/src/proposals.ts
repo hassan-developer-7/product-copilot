@@ -114,6 +114,9 @@ export class ApprovalProposalService {
           proposedChanges,
           expiresAt,
         });
+        // Validate the full outbound tool result before the transaction can commit.
+        if (Buffer.byteLength(JSON.stringify({ approval: response })) > 16384)
+          throw new Fault(429, 'RESULT_BUDGET');
         check();
         return response;
       },
