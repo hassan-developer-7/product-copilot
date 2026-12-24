@@ -1,9 +1,8 @@
 # Product Copilot
 
-This bootstrap serves a Next.js landing page on port 3000. It requests
-`/api/health` through a same-origin rewrite to NestJS on port 3001.
-Both apps validate the response with the strict Zod contract in
-`packages/shared`. Health reports API availability only.
+Sign in with a seeded account to manage the catalog and review assistant proposals.
+The browser uses the Next.js same-origin proxy on port 3000. NestJS listens on 3001.
+Expand a product name to inspect its description. Use the archived filter to restore it.
 
 ## Local setup
 
@@ -33,12 +32,16 @@ as Compose. The default is 5432. Both containers listen on port 5432 internally.
 ```bash
 docker compose up -d --wait
 pnpm db:generate
+pnpm db:migrate
+pnpm db:test
+# Set the four seed fields in .env as described below before seeding.
+pnpm db:seed
 pnpm dev
 ```
 
-Open http://localhost:3000 and look for **API ok**. No AI or seed credentials
+Open http://localhost:3000 and sign in after migration and seeding. No live AI credentials
 are needed. Prisma generation needs access to binaries.prisma.sh on a cold
-install. The health apps run independently of the generated client.
+install. Generate the client before starting the API.
 
 Compose reads the root .env. To validate the schema run
 `pnpm --filter api exec prisma validate`.

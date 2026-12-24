@@ -1,1 +1,143 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+@layer base {
+  body {
+    background: #f5f6f3;
+    color: #202e2b;
+    font:
+      14px/1.5 Arial,
+      sans-serif;
+    overflow-wrap: anywhere;
+  }
+  h1 {
+    font-weight: 650;
+    font-size: 30px;
+    letter-spacing: -0.04em;
+  }
+  h2 {
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  button,
+  input,
+  textarea,
+  select {
+    border: 1px solid #d6ddd9;
+    border-radius: 9px;
+    padding: 9px 12px;
+    background: white;
+    color: #1f3630;
+    min-width: 0;
+  }
+  input,
+  textarea,
+  select {
+    width: 100%;
+    font-weight: 400;
+  }
+  label {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    min-width: 0;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  button:disabled,
+  input:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  button:hover:enabled {
+    background: #edf4ef;
+  }
+  :focus-visible {
+    outline: 3px solid #319f86;
+    outline-offset: 2px;
+  }
+  th,
+  td {
+    padding: 14px 12px;
+    border-top: 1px solid #e8ebe7;
+  }
+  td:first-child {
+    min-width: 165px;
+  }
+  td:nth-child(3) {
+    white-space: nowrap;
+  }
+  th {
+    background: #f8faf8;
+    color: #526360;
+    font-size: 12px;
+  }
+  small {
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+    border-radius: 30px;
+    padding: 5px 9px;
+    background: #edf0ef;
+    color: #53605e;
+  }
+  dialog {
+    margin: auto;
+    padding: 26px;
+    border-radius: 16px;
+    width: min(460px, 95vw);
+  }
+  dialog::backdrop {
+    background: #112e2977;
+  }
+  [role='alert'] {
+    color: #a12919;
+  }
+}
+.shell {
+  margin: auto;
+  width: min(1460px, 94%);
+}
+.login {
+  background:
+    radial-gradient(ellipse at top left, #d4efe3, transparent 58%), #f4f6f0;
+}
+.panel {
+  background: white;
+  border: 1px solid #dde4de;
+  border-radius: 16px;
+  box-shadow: 0 3px 8px #15281d06;
+  min-width: 0;
+}
+.login .panel {
+  box-shadow: 0 20px 70px #12382b12;
+}
+.primary {
+  color: white;
+  background: #11584d;
+  border-color: #11584d;
+}
+.primary:hover:enabled {
+  background: #083e36;
+}
+.link {
+  border: none;
+  background: none;
+  padding: 6px;
+  color: #11584d;
+  font-size: 13px;
+}
+.muted {
+  color: #60716c;
+  font-size: 13px;
+}
+.ACTIVE {
+  background: #dff8e9;
+  color: #106242;
+}
+.DRAFT {
+  background: #fff1cf;
+  color: #835015;
+}
