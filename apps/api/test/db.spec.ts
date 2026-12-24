@@ -12,7 +12,7 @@ const env = {
   SEED_VIEWER_PASSWORD: randomUUID(),
 };
 const product = {
-  sku: randomUUID(),
+  sku: randomUUID().replaceAll('-', '').toUpperCase(),
   name: 'Fixture',
   category: 'Tests',
   price: '12.30',
@@ -36,7 +36,13 @@ test.each([
   { version: 0 },
 ])('product constraint %j', async (invalid) => {
   await expect(
-    db.product.create({ data: { ...product, ...invalid, sku: randomUUID() } }),
+    db.product.create({
+      data: {
+        ...product,
+        ...invalid,
+        sku: randomUUID().replaceAll('-', '').toUpperCase(),
+      },
+    }),
   ).rejects.toThrow();
 });
 test('seed normalizes, preserves Argon2id hashes and roles, enforces uniqueness and FK', async () => {

@@ -1,3 +1,4 @@
+import { ProductsModule } from './products';
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Response } from 'express';
 import { AuthModule } from './auth';
@@ -15,7 +16,10 @@ class HealthController {
   }
 }
 
-@Module({ imports: [AuthModule, AuditModule], controllers: [HealthController] })
+@Module({
+  imports: [ProductsModule, AuthModule, AuditModule],
+  controllers: [HealthController],
+})
 class AppModule {}
 
 export async function createApp() {
