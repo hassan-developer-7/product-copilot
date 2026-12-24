@@ -40,11 +40,10 @@ Open http://localhost:3000 and look for **API ok**. No AI or seed credentials
 are needed. Prisma generation needs access to binaries.prisma.sh on a cold
 install. The health apps run independently of the generated client.
 
-Compose reads the root .env. To expand the local URLs for a Prisma command,
-use a subshell with the trusted, locally generated file, for example
-`(set -a; source .env; pnpm --filter api exec prisma validate)`.
+Compose reads the root .env. To validate the schema run
+`pnpm --filter api exec prisma validate`.
 Development uses copilot on `DEV_DB_PORT`. Tests must use the separate copilot_test
-database on 5433 via TEST_DATABASE_URL. No migrations or seeds exist yet.
+database on 5433 via TEST_DATABASE_URL.
 
 ## Checks
 
@@ -59,3 +58,11 @@ pnpm build
 
 Both requests should return `{"status":"ok"}`. Stop development with Ctrl+C.
 Use `docker compose down` to stop the databases while keeping their volumes.
+
+## Database
+From the root run `pnpm db:generate`, then `pnpm db:migrate` for development
+and `pnpm db:test` before testing. Both apply committed migrations only.
+API commands load the root .env automatically. Supply two distinct emails and
+random passwords (12–256 characters) in the ignored seed fields and run
+`pnpm db:seed`. Reruns preserve passwords and reject role conflicts. Tests
+use generated fixtures and retain rows in the isolated local copilot_test database.
