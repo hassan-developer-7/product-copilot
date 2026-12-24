@@ -1,3 +1,4 @@
+import { AiModule } from './ai';
 import { ApprovalsModule } from './approvals';
 import { ProposalModule } from './proposals';
 import { ProductsModule } from './products';
@@ -20,6 +21,7 @@ class HealthController {
 
 @Module({
   imports: [
+    AiModule,
     ProposalModule,
     ApprovalsModule,
     ProductsModule,

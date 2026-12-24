@@ -5,3 +5,4 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export * from './auth';
 export * from './products';
 export * from './approvals';
+export * from './ai';

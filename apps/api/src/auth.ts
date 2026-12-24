@@ -59,9 +59,9 @@ export class OriginGuard implements CanActivate {
 const digest = (token: string) =>
   createHash('sha256').update(token).digest('hex');
 @Injectable()
-export class SessionGuard implements CanActivate {
+class SessionService {
   constructor(@Inject(Db) private db: Db) {}
-  async canActivate(ctx: ExecutionContext) {
+  async authenticate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest<Context>();
     const token = req.headers.cookie?.match(
       /(?:^|;\s*)copilot=([a-f0-9]{64})(?:;|$)/,
@@ -82,6 +82,13 @@ export class SessionGuard implements CanActivate {
     });
     req.sessionId = session.id;
     return true;
+  }
+}
+@Injectable()
+export class SessionGuard implements CanActivate {
+  constructor(@Inject(SessionService) private sessions: SessionService) {}
+  canActivate(ctx: ExecutionContext) {
+    return this.sessions.authenticate(ctx);
   }
 }
 @Injectable()
@@ -193,11 +200,12 @@ class AuthController {
   imports: [PrismaModule, AuditModule],
   controllers: [AuthController],
   providers: [
+    SessionService,
     AuthService,
     SessionGuard,
     AdminGuard,
     { provide: APP_GUARD, useClass: OriginGuard },
   ],
-  exports: [SessionGuard, AdminGuard],
+  exports: [SessionService, SessionGuard, AdminGuard],
 })
 export class AuthModule {}
