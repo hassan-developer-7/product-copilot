@@ -75,13 +75,23 @@ Set APP_ORIGIN to the exact browser origin. Only loopback HTTP accepts
 COOKIE_SECURE=false. Production HTTPS requires secure cookies. The API counts
 five failed logins per minute by socket IP and ignores forwarded IPs.
 Local Next.js proxy clients share that IP and limit. Counters reset on restart.
+Public deployment is blocked pending a trusted proxy boundary (ADR-002).
 
 ## Assistant
 Explicitly set AI_PROVIDER=fake for local development. Use `list`, `lookup SKU`,
 `describe`, `create SKU` or `update SKU` (replace SKU with a catalog code).
 The last two only propose changes. For Gemini set AI_PROVIDER=gemini, AI_MODEL,
-GEMINI_API_KEY and positive AI_PROVIDER_RPM_LIMIT and AI_PROVIDER_DAILY_LIMIT
-from your account. Live availability and quota require separate verification.
+GEMINI_API_KEY, AI_PROVIDER_RPM_LIMIT (1–100000) and AI_PROVIDER_DAILY_LIMIT
+(minimum 2) within your verified account quotas. Optional AI_ACTOR_PROVIDER_RPM_LIMIT
+defaults to half the global RPM rounded up, capped at 10. Set it no higher than
+global RPM. AI_ACTOR_PROVIDER_DAILY_LIMIT defaults to half the daily quota
+rounded down and may only be lowered. See docs/AI_SECURITY.md for details.
+Live availability and quota require separate verification.
 Limits are per process, reset on restart, and count calls per sliding minute and
 UTC day. Each request counts serialized UTF-8 bytes plus 256 per call against
 the cumulative input budget. This conservative estimate can end a turn early.
+
+
+For the optional browser regression, start the web build on 127.0.0.1:3000
+and run `python3 apps/web/test/dashboard.py` with Python Playwright and
+Chromium installed. The script intercepts API calls and needs no credentials.
