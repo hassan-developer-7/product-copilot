@@ -274,7 +274,12 @@ export function Catalog({
             placeholder="Search name or SKU"
             type="search"
           />
-          <select className="w-auto" name="status" aria-label="Status">
+          <select
+            className="w-auto"
+            name="status"
+            aria-label="Status"
+            onChange={(e) => e.currentTarget.form?.requestSubmit()}
+          >
             <option value="">All current</option>
             <option>DRAFT</option>
             <option>ACTIVE</option>
