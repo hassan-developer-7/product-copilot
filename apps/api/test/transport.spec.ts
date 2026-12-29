@@ -140,3 +140,41 @@ test('each explicit turn reserves before POST and quota denial sends nothing', a
   });
   expect(http).toHaveBeenCalledTimes(2);
 });
+test.each(['STOP', undefined])(
+  'token with finish state %s fails closed',
+  async (finishReason) => {
+    http.mockResolvedValueOnce(
+      Response.json({
+        candidates: [
+          {
+            content: { role: 'model', parts: [read] },
+            finishReason,
+            continuationToken: 'demo',
+          },
+        ],
+      }),
+    );
+    await expect(generate()).rejects.toMatchObject({ status: 503 });
+    expect(http).toHaveBeenCalledTimes(1);
+  },
+);
+test('failed HTTP attempt spends the actor reservation and leaves the other actor capacity', async () => {
+  process.env.AI_ACTOR_PROVIDER_RPM_LIMIT = '1';
+  const a = await f.account(),
+    b = await f.account();
+  const ai = new AiService(
+    provider,
+    new AiRequestLimiter(),
+    f.app.get(AiToolExecutor),
+  );
+  const input = { message: 'demo' };
+  await expect(ai.chat(a.actor, input)).rejects.toMatchObject({ status: 503 });
+  expect(http).toHaveBeenCalledTimes(1);
+  await expect(ai.chat(a.actor, input)).rejects.toMatchObject({ status: 429 });
+  expect(http).toHaveBeenCalledTimes(1);
+  http.mockResolvedValueOnce(response({ text: 'ok' }));
+  await expect(ai.chat(b.actor, input)).resolves.toMatchObject({
+    message: 'ok',
+  });
+  expect(http).toHaveBeenCalledTimes(2);
+});

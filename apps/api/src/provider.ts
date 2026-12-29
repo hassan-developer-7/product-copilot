@@ -79,6 +79,7 @@ export class GeminiProvider implements AiProvider {
       const candidate = response.candidates?.[0];
       if (
         candidate?.finishReason !== 'STOP' ||
+        candidate.continuationToken ||
         (response.usageMetadata?.candidatesTokenCount ?? 0) > 1024
       )
         throw Error();
