@@ -122,6 +122,7 @@ test('each explicit turn reserves before POST and quota denial sends nothing', a
   const reserve = jest.spyOn(limiter, 'provider');
   const ai = new AiService(provider, limiter, f.app.get(AiToolExecutor));
   process.env.AI_PROVIDER_RPM_LIMIT = '2';
+  process.env.AI_ACTOR_PROVIDER_RPM_LIMIT = '2';
   http
     .mockResolvedValueOnce(response(read))
     .mockResolvedValueOnce(response({ text: 'done' }));

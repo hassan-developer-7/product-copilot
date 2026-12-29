@@ -181,13 +181,14 @@ test('sliding user and provider limits', () => {
   const limiter = new AiRequestLimiter();
   for (let i = 0; i < 5; i++) limiter.acquire('one')();
   expect(() => limiter.acquire('one')).toThrow('RATE_LIMIT');
+  jest.replaceProperty(process, 'env', { ...process.env });
   process.env.AI_PROVIDER_RPM_LIMIT = '1';
   process.env.AI_PROVIDER_DAILY_LIMIT = '2';
-  limiter.provider(false);
-  expect(() => limiter.provider(false)).toThrow('PROVIDER_LIMIT');
+  limiter.provider('one');
+  expect(() => limiter.provider('one')).toThrow('PROVIDER_LIMIT');
   process.env.AI_PROVIDER_RPM_LIMIT = '5';
-  limiter.provider(false);
-  expect(() => limiter.provider(false)).toThrow('PROVIDER_LIMIT');
+  limiter.provider('two');
+  expect(() => limiter.provider('one')).toThrow('PROVIDER_LIMIT');
 });
 test('timeout holds slot through provider settlement, no late persistence', async () => {
   const { actor } = await f.account();

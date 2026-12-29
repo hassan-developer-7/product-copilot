@@ -72,7 +72,7 @@ export class AiService {
     for (let count = 0; count < 5; count++) {
       checkDeadline(deadline);
       remaining = charge(remaining, { contents, tools, system });
-      this.limiter.provider(this.provider instanceof FakeAiProvider);
+      this.limiter.provider(actor.id);
       const raw = await this.provider
         .generate({ contents, tools, signal })
         .catch((e) => {
