@@ -49,10 +49,19 @@ export class GeminiProvider implements AiProvider {
     try {
       const { GoogleGenAI } = await import('@google/genai');
       signal.throwIfAborted();
+      let sent = false;
       const client = new GoogleGenAI({
         apiKey,
         vertexai: false,
-        httpOptions: { retryOptions: { attempts: 1 } },
+        httpOptions: {
+          retryOptions: { attempts: 1 },
+          fetch: (url, init) => {
+            signal.throwIfAborted();
+            if (sent) throw Error();
+            sent = true;
+            return fetch(url, { ...init, redirect: 'error' });
+          },
+        },
       });
       const response = await client.models.generateContent({
         model,
@@ -60,11 +69,13 @@ export class GeminiProvider implements AiProvider {
         config: {
           systemInstruction: system,
           tools: [{ functionDeclarations: tools }],
+          automaticContinuation: false,
           automaticFunctionCalling: { disable: true },
           abortSignal: signal,
           maxOutputTokens: 1024,
         },
       });
+      signal.throwIfAborted();
       const candidate = response.candidates?.[0];
       if (
         candidate?.finishReason !== 'STOP' ||
