@@ -141,6 +141,7 @@ model AuditLog {
   before        Json?     @db.JsonB
   after         Json?     @db.JsonB
   reasonCode    String?
+  toolName      String?
   correlationId String    @db.Uuid
   createdAt     DateTime  @default(now()) @db.Timestamptz(3)
 

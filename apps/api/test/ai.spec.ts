@@ -262,3 +262,92 @@ test('oversized tool result rolls back proposal and success audit', async () => 
     }),
   ).toBe(1);
 });
+test.each([
+  ['listProducts', {}, 201, 'listProducts', null],
+  ['proposeCreateProduct', args, 403, 'proposeCreateProduct', 'FORBIDDEN'],
+  ['private-tool', {}, 400, 'UNKNOWN', 'UNKNOWN_TOOL'],
+  [
+    'listProducts',
+    { private: 'private-input' },
+    400,
+    'listProducts',
+    'INVALID_ARGUMENTS',
+  ],
+  ['private-name'.repeat(10), {}, 503, 'UNKNOWN', 'MALFORMED_REPLY'],
+] as const)(
+  'audit separates tool and reason %#',
+  async (name, data, status, toolName, reasonCode) => {
+    const { headers, actor } = await f.account('VIEWER');
+    fake.script.push(call(name, data), { text: 'ok' });
+    const r = await f.http
+      .post(path)
+      .set(headers)
+      .send({ message: 'private-prompt' })
+      .expect(status);
+    const logs = await f.db.auditLog.findMany({
+      where: { correlationId: r.body.correlationId },
+    });
+    expect(logs.filter((l) => l.action === 'AI_TOOL')).toMatchObject([
+      {
+        actorId: actor.id,
+        toolName,
+        reasonCode,
+        outcome: status === 201 ? 'SUCCESS' : 'DENIED',
+      },
+    ]);
+    expect(JSON.stringify(logs)).not.toContain('private');
+  },
+);
+test('oversized batch denied before dispatch with bounded attribution and summary', async () => {
+  const { headers } = await f.account();
+  const execute = jest.spyOn(f.app.get(AiToolExecutor), 'execute');
+  fake.script.push({
+    calls: [
+      ...write.calls,
+      ...Array(9999).fill({
+        name: 'private-name',
+        args: { secret: 'private-value' },
+      }),
+    ],
+  });
+  const r = await f.http
+    .post(path)
+    .set(headers)
+    .send({ message: 'private-prompt' })
+    .expect(429);
+  expect(execute).not.toHaveBeenCalled();
+  const logs = await f.db.auditLog.findMany({
+    where: { correlationId: r.body.correlationId },
+  });
+  expect(logs).toHaveLength(6);
+  expect(logs.filter((l) => l.toolName === 'UNKNOWN')).toHaveLength(3);
+  expect(logs.find((l) => l.toolName === 'proposeCreateProduct')).toMatchObject(
+    { reasonCode: 'TOOL_BUDGET', outcome: 'DENIED' },
+  );
+  expect(logs.find((l) => l.after)).toMatchObject({
+    toolName: null,
+    reasonCode: 'TOOL_BUDGET',
+    after: { rejected: 10000, omitted: 9996 },
+  });
+  expect(JSON.stringify(logs)).not.toContain('private');
+});
+test('unexpected query failures retain only a safe reason', async () => {
+  const { headers } = await f.account();
+  jest
+    .spyOn(f.app.get(ProductQueryService), 'list')
+    .mockRejectedValueOnce(Error('private-stack'));
+  const r = await f.http
+    .post(path)
+    .set(headers)
+    .send({ message: 'list' })
+    .expect(500);
+  const logs = await f.db.auditLog.findMany({
+    where: { correlationId: r.body.correlationId },
+  });
+  expect(logs.find((l) => l.action === 'AI_TOOL')).toMatchObject({
+    toolName: 'listProducts',
+    outcome: 'FAILED',
+    reasonCode: 'TOOL_FAILURE',
+  });
+  expect(JSON.stringify(logs)).not.toContain('private');
+});

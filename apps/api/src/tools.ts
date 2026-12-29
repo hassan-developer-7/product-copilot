@@ -16,6 +16,15 @@ export function bounded(value: unknown) {
   if (Buffer.byteLength(JSON.stringify(value)) > 16384)
     throw new Fault(429, 'RESULT_BUDGET');
 }
+function identity(raw: unknown) {
+  const name =
+    raw && typeof raw === 'object' && 'name' in raw ? raw.name : null;
+  return typeof name === 'string' &&
+    name.length <= 64 &&
+    Object.hasOwn(ToolRegistry, name)
+    ? name
+    : 'UNKNOWN';
+}
 @Injectable()
 export class AiToolExecutor {
   constructor(
@@ -23,38 +32,68 @@ export class AiToolExecutor {
     @Inject(ApprovalProposalService) private proposals: ApprovalProposalService,
     @Inject(Audit) private audit: Audit,
   ) {}
-  async record(
+  private record(
     actor: Actor,
     outcome: 'DENIED' | 'SUCCESS' | 'FAILED',
-    reasonCode: string,
+    toolName: string | null,
+    reasonCode: string | null,
+    details: {
+      approvalId?: string;
+      productId?: string;
+      after?: { rejected: number; omitted: number };
+    } = {},
   ) {
-    await this.audit.record({
+    return this.audit.record({
       actorId: actor.id,
       correlationId: actor.correlationId,
       source: 'SYSTEM',
       action: 'AI_TOOL',
       outcome,
+      toolName,
       reasonCode,
+      ...details,
     });
   }
+  async rejectBatch(actor: Actor, calls: unknown[], reason: string) {
+    const inspected = calls.slice(0, 4);
+    for (const call of inspected)
+      await this.record(actor, 'DENIED', identity(call), reason);
+    if (reason === 'TOOL_BUDGET')
+      await this.record(actor, 'DENIED', null, reason, {
+        after: {
+          rejected: calls.length,
+          omitted: calls.length - inspected.length,
+        },
+      });
+  }
   async execute(actor: Actor, raw: unknown, deadline: number) {
-    let name = 'UNKNOWN_TOOL';
+    const name = identity(raw);
     try {
       reader(actor);
       checkDeadline(deadline);
       const call = toolCall.parse(raw);
-      if (!Object.hasOwn(ToolRegistry, call.name))
-        throw new Fault(400, 'UNKNOWN_TOOL');
-      name = call.name;
+      if (name === 'UNKNOWN') throw new Fault(400, 'UNKNOWN_TOOL');
       const result = await this.dispatch(actor, call, deadline);
       bounded(result);
-      await this.record(actor, 'SUCCESS', name);
+      await this.record(actor, 'SUCCESS', name, null, {
+        approvalId: result.approval?.id,
+        productId:
+          result.approval?.before?.id ??
+          (result.data && 'id' in result.data ? result.data.id : undefined),
+      });
       return result;
     } catch (e) {
+      const reason =
+        e instanceof z.ZodError
+          ? 'INVALID_ARGUMENTS'
+          : e instanceof Fault
+            ? e.code
+            : 'TOOL_FAILURE';
       await this.record(
         actor,
-        e instanceof Fault || e instanceof z.ZodError ? 'DENIED' : 'FAILED',
+        reason === 'TOOL_FAILURE' || reason === 'TIMEOUT' ? 'FAILED' : 'DENIED',
         name,
+        reason,
       );
       throw e;
     }

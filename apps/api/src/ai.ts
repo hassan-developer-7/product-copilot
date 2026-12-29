@@ -83,9 +83,21 @@ export class AiService {
         });
       checkDeadline(deadline);
       if (signal.aborted) throw new Fault(504, 'TIMEOUT');
+      // Bound inspection before Zod walks an untrusted array.
+      const batch =
+        raw &&
+        typeof raw === 'object' &&
+        'calls' in raw &&
+        Array.isArray(raw.calls)
+          ? raw.calls
+          : [];
+      if (batch.length > 4 - attempts) {
+        await this.executor.rejectBatch(actor, batch, 'TOOL_BUDGET');
+        throw new Fault(429, 'TOOL_BUDGET');
+      }
       const parsed = reply.safeParse(raw);
       if (!parsed.success) {
-        await this.executor.record(actor, 'DENIED', 'MALFORMED_REPLY');
+        await this.executor.rejectBatch(actor, batch, 'MALFORMED_REPLY');
         throw new Fault(503, 'MALFORMED_REPLY');
       }
       if ('text' in parsed.data) {
@@ -110,18 +122,8 @@ export class AiService {
       }
       const { calls } = parsed.data;
       attempts += calls.length;
-      if (
-        attempts > 4 ||
-        (calls.length > 1 && calls.some((c) => c.name.startsWith('propose')))
-      ) {
-        for (const call of calls.slice(0, 5))
-          await this.executor.record(
-            actor,
-            'DENIED',
-            call.name.startsWith('propose')
-              ? 'AMBIGUOUS_PROPOSAL'
-              : 'TOOL_BUDGET',
-          );
+      if (calls.length > 1 && calls.some((c) => c.name.startsWith('propose'))) {
+        await this.executor.rejectBatch(actor, calls, 'AMBIGUOUS_PROPOSAL');
         throw new Fault(429, 'TOOL_BUDGET');
       }
       const responses = [];
