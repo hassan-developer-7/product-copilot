@@ -4,5 +4,9 @@ import './globals.css';
 export const metadata = { title: 'Product Copilot' };
 
 export default function Layout({ children }: { children: ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>;
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
 }

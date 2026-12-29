@@ -11,7 +11,10 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "db:generate": "pnpm --filter api exec prisma generate"
+    "db:generate": "pnpm --filter api exec prisma generate",
+    "db:migrate": "pnpm --filter api exec prisma migrate deploy",
+    "db:test": "NODE_ENV=test pnpm --filter api exec prisma migrate deploy",
+    "db:seed": "pnpm --filter api exec tsx src/seed.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

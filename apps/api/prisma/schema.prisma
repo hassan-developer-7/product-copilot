@@ -1,9 +1,151 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
   moduleFormat = "cjs"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  VIEWER
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum Operation {
+  CREATE_PRODUCT
+  UPDATE_PRODUCT
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum ReasonCode {
+  USER_REJECTED
+  DUPLICATE_SKU
+  STALE_PRODUCT_VERSION
+  BUSINESS_RULE_VIOLATION
+  APPROVAL_EXPIRED
+}
+
+enum Source {
+  MANUAL
+  AI_APPROVED
+  SYSTEM
+}
+
+enum Outcome {
+  SUCCESS
+  DENIED
+  FAILED
+}
+
+enum Action {
+  LOGIN
+  LOGOUT
+  CREATE_PRODUCT
+  UPDATE_PRODUCT
+  PROPOSE
+  APPROVE
+  REJECT
+  EXPIRE
+  AI_TOOL
+  AI_REQUEST
+  ACCESS
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @db.Timestamptz(3)
+  sessions     Session[]
+  approvals    Approval[]
+  audits       AuditLog[]
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  tokenHash String   @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
+model Product {
+  id          String        @id @default(uuid()) @db.Uuid
+  sku         String        @unique
+  name        String
+  description String?
+  category    String
+  price       Decimal       @db.Decimal(10, 2)
+  stock       Int
+  status      ProductStatus @default(DRAFT)
+  version     Int           @default(1)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+  approvals   Approval[]
+  audits      AuditLog[]
+
+  @@index([status, createdAt, id])
+}
+
+model Approval {
+  id            String         @id @default(uuid()) @db.Uuid
+  requestedById String         @db.Uuid
+  requestedBy   User           @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  operation     Operation
+  productId     String?        @db.Uuid
+  product       Product?       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  payload       Json           @db.JsonB
+  baseVersion   Int?
+  status        ApprovalStatus @default(PENDING)
+  expiresAt     DateTime       @db.Timestamptz(3)
+  resolvedAt    DateTime?      @db.Timestamptz(3)
+  result        Json?          @db.JsonB
+  reasonCode    ReasonCode?
+  correlationId String         @db.Uuid
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  audits        AuditLog[]
+
+  @@index([requestedById, status])
+}
+
+model AuditLog {
+  id            String    @id @default(uuid()) @db.Uuid
+  actorId       String?   @db.Uuid
+  actor         User?     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  productId     String?   @db.Uuid
+  product       Product?  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  approvalId    String?   @db.Uuid
+  approval      Approval? @relation(fields: [approvalId], references: [id], onDelete: Restrict)
+  action        Action
+  source        Source
+  outcome       Outcome
+  before        Json?     @db.JsonB
+  after         Json?     @db.JsonB
+  reasonCode    String?
+  toolName      String?
+  correlationId String    @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([correlationId])
+  @@index([productId, createdAt])
+  @@index([approvalId])
 }
