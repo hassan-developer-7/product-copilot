@@ -86,6 +86,8 @@ test('generic failures and five failures per IP despite spoofed headers', async 
       .post('/api/auth/login')
       .set('Origin', origin)
       .set('X-Forwarded-For', '10.0.0.' + i)
+      .set('X-Real-IP', '192.0.2.' + i)
+      .set('Forwarded', 'for=192.0.2.' + i)
       .send({
         email: i % 2 ? credentials.email : 'unknown@test.example',
         password,
