@@ -4,51 +4,76 @@ Sign in with a seeded account to manage the catalog and review assistant proposa
 The browser uses the Next.js same-origin proxy on port 3000. NestJS listens on 3001.
 Expand a product name to inspect its description. Use the archived filter to restore it.
 
-## Local setup
+## Quick start with Docker Compose
 
-Use Node 24, pnpm 10.34.10 and Docker with Compose v2. From the repository
-root in Bash, create the ignored local configuration once. Keep the same
-passwords when reusing the database volumes.
+Use Docker with Compose v2, Bash and OpenSSL. Run commands from the repository
+root. For a fresh checkout, create a private configuration once. If you have
+an existing configuration or database volumes, keep the original passwords.
+
+```bash
+(umask 077; set -C
+ while IFS= read -r line; do
+   case "$line" in
+     DEV_DB_PASSWORD=|TEST_DB_PASSWORD=|SEED_ADMIN_PASSWORD=|SEED_VIEWER_PASSWORD=)
+       line="$line$(openssl rand -hex 24)" ;;
+   esac
+   printf '%s\n' "$line"
+ done < .env.example > .env)
+```
+
+Set distinct valid emails in `SEED_ADMIN_EMAIL` and `SEED_VIEWER_EMAIL`.
+Keep the generated passwords private. Leave `AI_PROVIDER` empty for a
+keyless catalog demo. Chat requires Gemini in the production containers.
+Use the local development instructions for deterministic chat without a key.
+
+```bash
+docker compose config --quiet
+docker compose up -d --build --wait web
+docker compose run --rm --build seed
+curl -fsS http://localhost:3000/api/health
+```
+
+Open http://localhost:3000 and sign in with a seeded account. The health
+request should return `{"status":"ok"}`. Starting web brings up PostgreSQL 17
+and the internal API. The API applies committed migrations before listening.
+The optional seed container creates missing users, preserves existing
+passwords and rejects role conflicts. Run it on first setup.
+
+The browser sends `/api/*` to Next.js. The web image builds its rewrite with
+`API_INTERNAL_URL=http://api:3001`. Rebuild if the destination changes.
+Only web and PostgreSQL publish host ports, both on loopback. The API
+uses `API_HOST=0.0.0.0` inside Docker and defaults to loopback on the host.
+
+Use `docker compose ps` to check health. Run `docker compose down` to stop
+the stack and retain data. Avoid `down -v` because it removes database volumes.
+
+## Local development and testing
+
+Use Node 24, pnpm 10.34.10 and the same private configuration. Stop the
+containerized apps first to free port 3000. Set `AI_PROVIDER=fake` and
+keep `NODE_ENV=development` for local chat. Leave `API_INTERNAL_URL` at
+the loopback value in [.env.example](.env.example).
 
 ```bash
 corepack enable pnpm
 pnpm install --frozen-lockfile
-test ! -e .env && (umask 077; sed -e "s/^DEV_DB_PASSWORD=$/DEV_DB_PASSWORD=$(openssl rand -hex 24)/" -e "s/^TEST_DB_PASSWORD=$/TEST_DB_PASSWORD=$(openssl rand -hex 24)/" .env.example > .env)
-```
-
-If port 5432 is occupied, set `DEV_DB_PORT=5434` in your local `.env` before
-starting Compose. For an existing `.env`, add or update the two lines below
-after the password definitions. Keep both passwords and `TEST_DATABASE_URL`
-unchanged. Do not regenerate the file.
-
-```dotenv
-DEV_DB_PORT=5434
-DATABASE_URL=postgresql://copilot_dev:${DEV_DB_PASSWORD}@127.0.0.1:${DEV_DB_PORT}/copilot
-```
-
-`DATABASE_URL` must reference `${DEV_DB_PORT}` so it uses the same host port
-as Compose. The default is 5432. Both containers listen on port 5432 internally.
-
-```bash
-docker compose up -d --wait
+docker compose up -d --wait db db-test
 pnpm db:generate
 pnpm db:migrate
 pnpm db:test
-# Set the four seed fields in .env as described below before seeding.
 pnpm db:seed
 pnpm dev
 ```
 
-Open http://localhost:3000 and sign in after migration and seeding. No live AI credentials
-are needed. Prisma generation needs access to binaries.prisma.sh on a cold
-install. Generate the client before starting the API.
+Prisma may need access to binaries.prisma.sh on first setup. API commands
+load the root configuration. If 5432 is busy, set `DEV_DB_PORT=5434` before
+starting Compose. Keep the port variable in `DATABASE_URL` so it follows the
+host mapping. The application uses `copilot`. Tests require the separate
+`TEST_DATABASE_URL` for `copilot_test` on loopback port 5433. They use a
+fake provider and retain fixture rows. Run `pnpm db:test` after migration changes.
 
-Compose reads the root .env. To validate the schema run
-`pnpm --filter api exec prisma validate`.
-Development uses copilot on `DEV_DB_PORT`. Tests must use the separate copilot_test
-database on 5433 via TEST_DATABASE_URL.
-
-## Checks
+Check both endpoints while development is running, then stop it with Ctrl+C
+before building.
 
 ```bash
 curl -fsS http://localhost:3001/api/health
@@ -59,18 +84,13 @@ pnpm test
 pnpm build
 ```
 
-Both requests should return `{"status":"ok"}`. Stop development with Ctrl+C.
-Use `docker compose down` to stop the databases while keeping their volumes.
+## Environment and security
 
-## Database
-From the root run `pnpm db:generate`, then `pnpm db:migrate` for development
-and `pnpm db:test` before testing. Both apply committed migrations only.
-API commands load the root .env automatically. Supply two distinct emails and
-random passwords (12–256 characters) in the ignored seed fields and run
-`pnpm db:seed`. Reruns preserve passwords and reject role conflicts. Tests
-use generated fixtures and retain rows in the isolated local copilot_test database.
+Keep real values in the ignored root `.env`. Use independent hex database
+passwords and unique seed passwords (12–256 characters). Keep credentials
+out of browser code, build arguments and logs. Use `docker compose config
+--quiet` because rendered configuration can expose secrets.
 
-## Authentication
 Set APP_ORIGIN to the exact browser origin. Only loopback HTTP accepts
 COOKIE_SECURE=false. Production HTTPS requires secure cookies. The API counts
 five failed logins per minute by socket IP and ignores forwarded IPs.
@@ -80,7 +100,12 @@ Public deployment is blocked pending a trusted proxy boundary (ADR-002).
 ## Assistant
 Explicitly set AI_PROVIDER=fake for local development. Use `list`, `lookup SKU`,
 `describe`, `create SKU` or `update SKU` (replace SKU with a catalog code).
-The last two only propose changes. For Gemini set AI_PROVIDER=gemini, AI_MODEL,
+As ADMIN, try `create DEMO-001`. Check that the product is absent before
+approval, approve the card, then look up the draft. Only the requesting
+ADMIN can approve within 15 minutes. VIEWER can read and request descriptions.
+Use synthetic catalog data for live provider checks.
+
+For Gemini set AI_PROVIDER=gemini, AI_MODEL,
 GEMINI_API_KEY, AI_PROVIDER_RPM_LIMIT (1–100000) and AI_PROVIDER_DAILY_LIMIT
 (minimum 2) within your verified account quotas. Optional AI_ACTOR_PROVIDER_RPM_LIMIT
 defaults to half the global RPM rounded up, capped at 10. Set it no higher than
