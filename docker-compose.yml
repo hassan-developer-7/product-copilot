@@ -1,0 +1,85 @@
+x-postgres: &postgres
+  image: postgres:17
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 2s
+    timeout: 3s
+    retries: 20
+
+services:
+  db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: copilot
+      POSTGRES_USER: copilot_dev
+      POSTGRES_PASSWORD: ${DEV_DB_PASSWORD:?Set DEV_DB_PASSWORD in .env}
+    ports: ["127.0.0.1:${DEV_DB_PORT:-5432}:5432"]
+    volumes: [dev-data:/var/lib/postgresql/data]
+  db-test:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: copilot_test
+      POSTGRES_USER: copilot_test
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?Set TEST_DB_PASSWORD in .env}
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: [test-data:/var/lib/postgresql/data]
+
+  api:
+    build: &api-build
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: &api-db postgresql://copilot_dev:${DEV_DB_PASSWORD}@db:5432/copilot
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      AI_MODEL: ${AI_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_PROVIDER_RPM_LIMIT: ${AI_PROVIDER_RPM_LIMIT:-}
+      AI_PROVIDER_DAILY_LIMIT: ${AI_PROVIDER_DAILY_LIMIT:-}
+      AI_ACTOR_PROVIDER_RPM_LIMIT: ${AI_ACTOR_PROVIDER_RPM_LIMIT:-}
+      AI_ACTOR_PROVIDER_DAILY_LIMIT: ${AI_ACTOR_PROVIDER_DAILY_LIMIT:-}
+    command: ["sh", "-ec", "node_modules/.bin/prisma migrate deploy && exec node dist/src/main.js"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  seed:
+    profiles: ["setup"]
+    build: *api-build
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: *api-db
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_VIEWER_EMAIL: ${SEED_VIEWER_EMAIL:-}
+      SEED_VIEWER_PASSWORD: ${SEED_VIEWER_PASSWORD:-}
+    command: ["node", "dist/src/seed.js"]
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_INTERNAL_URL: http://api:3001
+      HOSTNAME: 0.0.0.0
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  dev-data:
+  test-data:
