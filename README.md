@@ -1,5 +1,26 @@
 # Product Copilot
 
+A full-stack AI-assisted product catalog management platform built with **Next.js**, **NestJS**, **PostgreSQL**, and **Prisma**. Teams can manage products, restore archived items, and interact with a guarded AI assistant that proposes catalog changes for human review before anything is saved.
+
+## Key Features
+
+- **Product Catalog Management:** Create, inspect, update, archive, and restore catalog items via a Next.js web interface backed by a NestJS API through a same-origin proxy.
+- **Human-in-the-Loop AI Assistant:** Supports catalog lookups, descriptions, and write proposals (`create SKU`, `update SKU`) requiring explicit human review before saving. Runs locally with a deterministic `fake` provider (no API key needed) or **Google Gemini** in live mode.
+- **Defense-in-Depth Security & Quotas:** Strict `APP_ORIGIN` checks, cookie security, socket-IP login rate limiting, sliding-window global/per-actor RPM and daily AI quotas, and UTF-8 input byte budgets. See [`docs/AI_SECURITY.md`](docs/AI_SECURITY.md).
+- **Reproducible Local & Test Environments:** Docker Compose setup with isolated dev and test PostgreSQL databases, migration-only workflows, automated checks (`lint`, `typecheck`, `test`, `build`), and Playwright browser regression tests.
+
+## Tech Stack
+
+- **Frontend:** Next.js (Same-Origin Proxy, Port `3000`), TypeScript
+- **Backend:** NestJS (Port `3001`), TypeScript, Prisma ORM
+- **Database:** PostgreSQL (Docker Compose v2)
+- **AI Integration:** Pluggable provider (`fake` for local dev / `gemini` for live mode)
+- **Tooling & QA:** Node 24, pnpm `10.34.10`, Docker Compose, Automated Test Suite, Python Playwright
+
+> **Note on Live Deployment:** Public deployment is intentionally blocked pending a trusted proxy boundary (`ADR-002`). The full stack runs locally in minutes with zero external AI credentials using the steps below.
+
+## Quick Usage
+
 Sign in with a seeded account to manage the catalog and review assistant proposals.
 The browser uses the Next.js same-origin proxy on port 3000. NestJS listens on 3001.
 Expand a product name to inspect its description. Use the archived filter to restore it.
